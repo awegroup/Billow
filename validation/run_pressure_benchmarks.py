@@ -4,7 +4,7 @@
 
 """Inflated membranes against closed forms: the uniform-pressure potential.
 
-Three cases, each a figure, each with a reference that owes nothing to the
+Four cases, each a figure, each with a reference that owes nothing to the
 discretisation:
 
 * ``balloon``  -- a closed icosphere of SVK fabric under internal pressure. The
@@ -25,6 +25,14 @@ discretisation:
   ``lambda_theta^2 - 1 = 2 p R (1 - nu^2) / (E t)``; near them a membrane
   boundary layer of order ``R`` brings it down to the ring. There is no clean
   closed form at finite length, so this is a figure, not an assertion.
+* ``tube``     -- a clamped, capped tube in bending: fabric and pressure, no
+  bending law. Below the wrinkling moment ``p pi R^3 / 2`` it must bend like the
+  inflated beam of Le van & Wielgosz (2005), on the inflated ``R`` and ``L``:
+  ``delta = F L^3 / 3(EI + P I/S) + F L / (P + k G S)``, ``P = p pi R^2``,
+  ``k = 1/2``. The end is a rigid bipyramid and everything is read at the end
+  ring. The error is drawn against the elements around for quads split along
+  alternating diagonals and along one diagonal, and one load-deflection curve
+  is carried past wrinkling.
 
 Run from the repository root::
 
@@ -150,6 +158,38 @@ def cylinder_mesh(radius: float, length: float, n_circumference: int):
             triangles.append([index(i, j), index(i + 1, j + 1), index(i + 1, j)])
     rings = np.concatenate([np.arange(n_circumference), index(n_axial - 1, 0) + np.arange(n_circumference)])
     return nodes, np.array(triangles), rings, stations
+
+
+def capped_tube_mesh(radius: float, length: float, n_around: int, alternating: bool = True):
+    """Cylinder along ``z``, closed at ``z = L`` by a fan to a centre node.
+
+    ``alternating`` splits the quads along alternating diagonals; otherwise all
+    along one, which makes the triangulation chiral. Returns nodes, triangles,
+    root ring, tip ring + centre, number of stations.
+    """
+    spacing = 2.0 * np.pi * radius / n_around
+    n_axial = max(2, int(round(length / spacing))) + 1
+    angles = 2.0 * np.pi * np.arange(n_around) / n_around
+    stations = np.linspace(0.0, length, n_axial)
+    nodes = [[radius * np.cos(a), radius * np.sin(a), z] for z in stations for a in angles]
+
+    def index(i, j):
+        return i * n_around + j % n_around
+
+    triangles = []
+    for i in range(n_axial - 1):
+        for j in range(n_around):
+            a, b, c, d = index(i, j), index(i, j + 1), index(i + 1, j + 1), index(i + 1, j)
+            if alternating and (i + j) % 2:
+                triangles += [[a, b, d], [b, c, d]]
+            else:
+                triangles += [[a, b, c], [a, c, d]]
+    centre = len(nodes)
+    nodes.append([0.0, 0.0, length])
+    tip = index(n_axial - 1, 0) + np.arange(n_around)
+    triangles += [[centre, tip[j], tip[(j + 1) % n_around]] for j in range(n_around)]
+    return (np.array(nodes), np.array(triangles), np.arange(n_around),
+            np.append(tip, centre), n_axial)
 
 
 def surface_area(nodes, triangles) -> float:
@@ -432,8 +472,112 @@ def case_cylinder():
     return figure
 
 
+TUBE_RADIUS, TUBE_LENGTH, TUBE_PRESSURE = 0.1, 1.0, 0.3e5   # m, m, Pa; E t = 150 kN/m
+TUBE_MESHES = (8, 12, 16, 24, 32, 48, 64)
+
+
+def tube_bending(n_around: int, alternating: bool, fractions):
+    """Inflate, then load the tip ring in +x at ``fractions`` of the wrinkling
+    load. Returns the loads, the tip-ring deflections, and Le van & Wielgosz's
+    deflection per unit load and the wrinkling load, both on the inflated
+    radius (mid-length) and length (root to tip ring).
+
+    The end is a rigid bipyramid: the pressure-loaded fan plus an inner cone to
+    an apex ``R`` inside the tube, both stiff and non-wrinkling. A plain fabric
+    fan inflates into a cone, and reading the length or the deflection at its
+    apex instead of at the tube end biases the comparison by several percent.
+    """
+    nodes, triangles, root, tip, n_axial = capped_tube_mesh(
+        TUBE_RADIUS, TUBE_LENGTH, n_around, alternating)
+    ring = tip[:-1]                                  # the tip ring, without the fan centre
+    n_wall = len(triangles) - n_around
+    apex = len(nodes)
+    nodes = np.vstack([nodes, [0.0, 0.0, TUBE_LENGTH - TUBE_RADIUS]])
+    inner = [[apex, ring[(j + 1) % n_around], ring[j]] for j in range(n_around)]
+    fabric = build_membrane_elements(nodes, triangles[:n_wall], THICKNESS, MODULUS, POISSON)
+    cap = build_membrane_elements(nodes, np.vstack([triangles[n_wall:], inner]), THICKNESS,
+                                  1.0e3 * MODULUS, POISSON, name="cap", wrinkling=False)
+    pressure_set = build_pressure_elements(nodes, triangles, TUBE_PRESSURE, closed=False)
+    model = StructuralModel(nodes, [fabric, cap, pressure_set], fixed_translation_nodes=list(root))
+    solver = MinimumEnergySolver(
+        model, tolerance=1e-10, max_iterations=3000,
+        force_tolerance=pressure_tolerance(
+            TUBE_PRESSURE, 2.0 * np.pi * TUBE_RADIUS * TUBE_LENGTH, len(nodes)),
+    )
+    state = solver.solve(np.zeros_like(nodes)).state
+    reference = state.positions
+    middle = reference[n_around * (n_axial // 2): n_around * (n_axial // 2 + 1)]
+    radius = np.linalg.norm(middle[:, :2], axis=1).mean()
+    length = reference[ring, 2].mean()
+
+    inertia, area = np.pi * radius**3 * THICKNESS, 2.0 * np.pi * radius * THICKNESS
+    thrust = TUBE_PRESSURE * np.pi * radius**2
+    shear = 0.5 * MODULUS / (2.0 * (1.0 + POISSON)) * area
+    compliance = (length**3 / (3.0 * (MODULUS * inertia + thrust * inertia / area))
+                  + length / (thrust + shear))
+    wrinkling = 0.5 * TUBE_PRESSURE * np.pi * radius**3 / length
+
+    loads, deflections = [], []
+    for fraction in fractions:
+        forces = np.zeros_like(nodes)
+        forces[ring, 0] = fraction * wrinkling / n_around
+        solution = solver.solve(forces, state=state)
+        if not solution.converged:
+            break
+        state = solution.state
+        loads.append(fraction * wrinkling)
+        deflections.append((state.positions[ring, 0] - reference[ring, 0]).mean())
+    return np.array(loads), np.array(deflections), compliance, wrinkling
+
+
+def case_tube():
+    figure, (left, right) = plt.subplots(1, 2, figsize=(11.0, 4.2))
+    figure.suptitle(
+        "Clamped membrane tube in bending against Le van & Wielgosz's inflated beam "
+        "(R = 0.1 m, L = 1 m, p = 0.3 bar, Et = 150 kN/m)",
+        fontsize=11,
+    )
+    for alternating, colour, name in ((True, COLOURS["billow"], "alternating diagonals"),
+                                      (False, PALETTE["Sky Blue"], "one diagonal (chiral)")):
+        errors = []
+        for n_around in TUBE_MESHES:
+            started = time.perf_counter()
+            loads, deflections, compliance, _ = tube_bending(n_around, alternating, [0.2])
+            errors.append(deflections[0] / (compliance * loads[0]) - 1.0)
+            print(f"  {name:22s} {n_around:3d} around: error {errors[-1]:+.2%}  "
+                  f"({time.perf_counter() - started:.1f} s)")
+        left.plot(TUBE_MESHES, 100.0 * np.array(errors), "o-", color=colour, label=name)
+    left.axhline(0.0, color=COLOURS["reference"], linewidth=0.8)
+    left.set_xscale("log")
+    left.set_xticks(TUBE_MESHES, [str(n) for n in TUBE_MESHES])
+    left.minorticks_off()
+    left.set_xlabel("elements around")
+    left.set_ylabel("tip deflection error [%]  (+: softer than theory)")
+    left.set_title("at 0.2 of the wrinkling load", fontsize=10)
+    left.legend(frameon=False)
+
+    fractions = np.linspace(0.1, 1.6, 16)
+    loads, deflections, compliance, wrinkling = tube_bending(32, True, fractions)
+    print(f"  load sweep, 32 around: {len(loads)} of {len(fractions)} steps converged")
+    right.plot(1e3 * deflections, loads, "o-", color=COLOURS["billow"], markersize=3,
+               label="Billow membrane tube, 32 around")
+    linear = np.linspace(0.0, loads.max(), 2)
+    right.plot(1e3 * compliance * linear, linear, "--", color=COLOURS["reference"],
+               label="Le van & Wielgosz (linear)")
+    right.axhline(wrinkling, color="0.5", linestyle=":", linewidth=1.0)
+    right.text(0.0, wrinkling, r" wrinkling, $p\pi R^3/2L$", va="bottom", fontsize=9, color="0.4")
+    right.set_xlabel("tip deflection [mm]")
+    right.set_ylabel("tip load [N]")
+    right.set_xlim(left=0.0)
+    right.set_ylim(bottom=0.0)
+    right.legend(frameon=False, loc="lower right")
+    figure.tight_layout(rect=(0, 0, 1, 0.92))
+    return figure
+
+
 CASES = {
     "balloon": case_balloon,
+    "tube": case_tube,
     "hencky": case_hencky,
     "cylinder": case_cylinder,
 }
