@@ -863,9 +863,171 @@ closed form.}
 \label{fig:pressure_cylinder}
 \end{figure}
 
+\paragraph{Clamped tube in bending.} A pressurised membrane tube has bending
+stiffness from its fabric and its pressure alone, and below the wrinkling moment
+$p\pi R^3/2$ it should bend like the inflated beam of Le van and Wielgosz,
+\begin{equation}
+  \delta = \frac{FL^3}{3\,(EI + PI/S)} + \frac{FL}{P + kGS},
+  \qquad I = \pi R^3 t,\; S = 2\pi R t,\; P = p\pi R^2,\; k = \tfrac12,
+\end{equation}
+evaluated on the inflated radius (mid-length) and length (root to end ring).
+With $R = \SI{0.1}{m}$, $L = \SI{1}{m}$, $p = \SI{0.3}{bar}$,
+$Et = \SI{150}{kN/m}$, $\nu = 0.3$, the root ring pinned, the end closed by a
+rigid cap and a load of $0.2$ of the wrinkling load on the end ring, the
+deflection error read at the end ring is (positive: softer than the theory)
+
+\begin{center}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+elements around & 8 & 12 & 16 & 24 & 32 & 48 & 64\\
+\midrule
+alternating diagonals (used) & $+3.85\%$ & $+3.15\%$ & $+2.91\%$ & $+2.32\%$ & $+1.95\%$ & $+1.75\%$ & $+1.79\%$\\
+one diagonal direction & $-4.36\%$ & $-2.25\%$ & $-1.25\%$ & $-0.20\%$ & $+0.34\%$ & $+0.96\%$ & $+1.31\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both triangulations converge to the same limit: the membrane tube settles
+about 1.8\% softer than the beam theory, which is itself approximate, and the
+clamp holds the root ring at its built radius. Alternating diagonals get there
+faster and from one side. The cap matters for the reading: a plain fabric fan
+inflates into a cone several centimetres deep, and taking the length or the
+deflection at its apex instead of at the end ring biases the comparison by
+several percent in opposite directions --- an earlier version of this case did
+exactly that and reported a spurious 1\% agreement. The cap is a closed
+bipyramid, the pressure-loaded fan plus an inner cone, both stiff and
+non-wrinkling (Section~\ref{sec:breukels}). \code{test\_inflated\_tube.py} pins
+2--4\% at 16 around, 1.5--3\% at 24, and that the error falls between them.
+Carried on past $p\pi R^3/2L$, the same tube leaves the linear theory where it
+starts to wrinkle (Fig.~\ref{fig:pressure_tube}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pressure_tube.png}
+\caption{Clamped membrane tube in bending. Left: tip-deflection error against
+Le van and Wielgosz at $0.2$ of the wrinkling load, for the two triangulations,
+read at the end ring. Right: load against tip deflection at 32 around, on the
+linear theory up to the wrinkling load and softening past it.}
+\label{fig:pressure_tube}
+\end{figure}
+
+\subsection{Membrane tubes against Breukels' cantilever tests}
+\label{sec:breukels}
+
+\code{InflatableTubeLaw} is a fit to Breukels' bending tests: Dacron/TPU tubes
+of 13 and 18\,cm, \SI{1.2}{m} long, clamped, loaded by a weight hung at
+\SI{1.0}{m}. His Fig.~4.9 measurements are vendored, digitised from the
+figure's vector paths. Here the same tubes are modelled with \emph{no bending
+law at all}: a wrinkling CST membrane closed by a rigid cap and loaded by the
+potential $-pV$, 32 elements around, alternating diagonals, the root ring
+pinned at the built radius, the load spread over the \SI{1.0}{m} ring
+(\code{validation/run\_breukels\_tube\_bending.py}). Bending stiffness,
+wrinkling and collapse come out of the membrane.
+
+The cap is a closed bipyramid: the pressure-loaded fan plus an inner cone to an
+apex $R$ inside the tube, both stiff and non-wrinkling. A plain fan, however
+stiff, inflates into a pointed cone --- it wrinkles if allowed to, and folds if
+not, because a membrane has no bending stiffness. Closed, it cannot fold; the
+flat outer face keeps a small out-of-plane give at its centre, held by
+pretension. On d18/\SI{0.4}{bar} the bipyramid stays flat to \SI{3}{mm} where
+the fan bulged \SI{30}{mm}, and the load-point deflection is unchanged to
+\SI{0.01}{mm} up to 1.6 times the wrinkling load.
+
+The thesis gives no $Et$ for the laminate, so one value is identified by least
+squares on the measured points \emph{below} the wrinkling load
+$p\pi R_0^3/2L$ only, shared by all four tubes; everything past wrinkling is a
+prediction. Read at the load point, as the fit reads it,
+$Et = \SI{155}{kN/m}$. If the laser read the tube end, \SI{0.2}{m} further out,
+it would be \SI{202}{kN/m}. Tube by tube the value runs 153, 190, 108 and
+\SI{147}{kN/m} (d13/0.3, d13/0.5, d18/0.2, d18/\SI{0.4}{bar}); left out in
+turn, the other three give 156, 138, 166 and \SI{158}{kN/m}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{2}{c}{membrane} & beam & fit & last measured load\\
+tube & pre & post & pre / post & (calibrated) & $/\,p\pi R_0^3/L$\\
+\midrule
+d13, \SI{0.3}{bar} & 0.005 & 0.074 & 0.036 / 0.105 & 0.033 & 0.88\\
+d13, \SI{0.5}{bar} & 0.074 & 0.129 & 0.030 / 0.090 & 0.021 & 0.77\\
+d18, \SI{0.2}{bar} & 0.101 & 2.33  & 0.072 / 0.177 & 0.044 & 1.03\\
+d18, \SI{0.4}{bar} & 0.023 & 0.121 & 0.059 / 0.158 & 0.044 & 0.82\\
+\bottomrule
+\end{tabular}
+\caption{RMS deflection error as a fraction of each tube's measured deflection
+range, below (fitted) and above (predicted) the wrinkling load. ``Beam'' is
+\code{InflatableTubeLaw} on a \SI{1}{m} cantilever, by closed-form quadrature,
+checked against a 20-element \code{InflatableBeamKernel} solve to 0.2, 0.6 and
+3.1\% at $F/D = 0.3$, 0.6, 0.9. ``Fit'' is Breukels' own load--deflection fit,
+calibrated on these data.}
+\label{tab:breukels}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{breukels_tube_bending.png}
+\caption{Breukels' four cantilever tubes: measured points (filled: used to
+identify $Et$; open: predicted), the membrane tube at one $Et$, Billow's beam
+with \code{InflatableTubeLaw}, and Breukels' fit.}
+\label{fig:breukels}
+\end{figure}
+
+Four things follow.
+\begin{itemize}
+\item \textbf{One physical number reproduces the linear range}, to 0.5--10\%
+      of the range. On the same tubes the fit's $EI_0$, inverted through
+      $EI = Et\,\pi r^3$, corresponds to 186, 227, 151 and \SI{204}{kN/m}:
+      19--40\% above the membrane's per-tube values, and the beam route, which
+      shares that slope, lies above the measured points below wrinkling, off by
+      3--7\% of the range. Fit and
+      fabric differ on Breukels' own tubes by tens of percent, not by a
+      factor of three.
+\item \textbf{The softening past wrinkling is predicted}, within 7--13\% of the
+      range on three tubes, with nothing fitted there. The wrinkled region
+      grows from the compression side of the root (Fig.~\ref{fig:breukels_mesh}).
+\item \textbf{Collapse is an outcome, and it comes too late.} Driven on,
+      the tube plateaus at about $p\pi R_0^3/L$ and kinks at the root
+      (Fig.~\ref{fig:breukels_collapse}). The last load each test tube carried
+      before collapsing was 0.88, 0.77, 1.03 and 0.82 of that, so on three
+      tubes the model overpredicts the collapse load, by up to 14--30\%;
+      imperfections, seams and the laminate's own local buckling are not in
+      it. On d18/\SI{0.2}{bar} the model jumps to a collapsed shape before
+      the last measured load (1.03), so the 2.33 there is the jump, not a
+      slope.
+\item \textbf{One $Et$ does not fit all four tubes.} Per tube it runs from 108
+      to \SI{190}{kN/m}, rising with pressure --- consistent with a woven
+      fabric that stiffens under pretension, which an isotropic linear
+      membrane cannot represent.
+\end{itemize}
+
+Sensitivity, on d13/\SI{0.3}{bar}: at 24 and 48 elements around the
+deflection moves by $+0.9\%$ and $-0.8\%$ at half the wrinkling load and by
+$+2.4\%$ and $-1.4\%$ at 0.9 of the collapse load, against 32; Poisson's ratio
+from 0.1 to 0.45 moves it by at most 0.5\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{breukels_tube_mesh.png}
+\caption{The membrane tube d18/\SI{0.4}{bar} inflated, at the wrinkling load,
+and at the last measured load; wall triangles coloured by regime, true scale.}
+\label{fig:breukels_mesh}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{breukels_tube_collapse.png}
+\caption{The same tube driven through collapse. The plateau is at
+$p\pi R_0^3/L$; past it the tube kinks at the root. The kink is a crease a
+few element rows wide, so its shape depends on the mesh.}
+\label{fig:breukels_collapse}
+\end{figure}
+
 \subsection{Test suite}
 
-158 tests, all passing, organised one file per concern:
+160 tests, all passing, organised one file per concern:
 
 \begin{table}[H]
 \centering
@@ -877,6 +1039,7 @@ closed form.}
 \code{test\_membrane.py} & analytic SVK, three wrinkling branches, inflation, scale\\
 \code{test\_pressure.py} & $-pV$ gradient vs lumped force, exact polyhedra, balloon $O(h^2)$, Hencky BVP, lagged load, ramp\\
 \code{test\_inflatable.py} & energy integrates the fitted moment; end-moment solves\\
+\code{test\_inflated\_tube.py} & membrane tube vs Le van--Wielgosz, 16 and 24 around\\
 \code{test\_benchmarks.py} & roll-up vs exact circle, load-step independence, bend45\\
 \code{test\_energy.py} & mapped assembly vs a naive per-element sum; DOF layout\\
 \bottomrule
@@ -1424,6 +1587,46 @@ internal pressure $p_\text{eff}$ distinct from the gauge pressure; if the fits
 are calibrated on $p_\text{eff}$, feeding \SI{0.15}{bar} gauge straight in is
 wrong at exactly this kind of magnitude.
 
+\paragraph{What the membrane tube rules out.} Three checks made since narrow
+this down.
+
+\emph{The fit on its own tubes.} A membrane tube with no bending law, fitted
+to Breukels' raw points, needs $Et = $ 153, 190, 108 and \SI{147}{kN/m} on the
+four plotted tubes (Section~\ref{sec:breukels}), where the fit's $EI_0$
+corresponds to 186, 227, 151 and \SI{204}{kN/m}. So the fit is 19--40\%
+stiffer than the fabric on the very tubes it was fitted to: a real
+contribution, a factor 0.72--0.84, but far from 0.36. That factor is measured
+at the test conditions (13 and 18\,cm, 0.2--0.5\,bar); at the kite's
+0.15--0.25\,bar the fabric's own stiffness has not been measured, so carrying
+it over is an assumption. The fit itself is a
+load--deflection curve of the measured cantilever and lies on the measured
+points, so how Breukels then discretised it into torque springs does not enter
+its initial slope.
+
+\emph{Effective pressure.} No reinterpretation of the pressure can produce
+0.36 on its own: at the leading-edge radii the fit's $EI_0$ at $p = 0$ is still 0.52--0.78
+of its value at 0.15--0.25\,bar gauge.
+
+\emph{Wrinkling.} The fit's $M_\text{max}$ is inflated at low pressure --- it
+carries a pressure-independent term, so at \SI{0.15}{bar} it is 1.3--2.9 times
+the fabric collapse moment $p\pi r^3$ on the leading edge --- and tubes past
+wrinkling while the law is still on its initial slope would make the model too
+stiff. With the fitted law the largest element-mean moment on the leading edge
+is 0.48 of $p\pi r^3$ at \SI{0.15}{bar} and 0.29 at \SI{0.25}{bar}. Six strut
+elements reach 0.55--0.69 at \SI{0.15}{bar}, past the wrinkling moment, but
+none passes 0.43 at \SI{0.25}{bar} --- and $\lambda$ is the same at both
+pressures, so wrinkling does not explain it
+(\code{validation/run\_hanging\_tube\_moments.py}). Two caveats point the same
+way and are not resolved: element means understate the peaks at junctions,
+and axial compression, ignored here, lowers the wrinkling moment.
+
+$\lambda \approx 0.36$ is therefore mostly a gap in \emph{linear} stiffness.
+The fit's own excess accounts for a factor of 0.72--0.84 of it; the remaining
+factor of about two lies outside the single tube: compliant strut--leading-edge
+junctions, seams and bladder fit, all rigid in the beam model; a V3 laminate
+softer than Breukels'; or the hanging-test model itself. A membrane model of
+one junction at \SI{0.15}{bar} would measure the first directly.
+
 \subsection{How weakly the published data constrains a model}
 
 The twelve published quantities are less information than they look. Every
@@ -1561,15 +1764,15 @@ read with care.
       brings the two tube-loaded cases onto the $\sim$\SI{100}{mm} measurement
       floor --- having been identified on two scalar spans, not on the shape.
 \item Post-collapse behaviour is unmodelled in all three codes and does not
-      matter here or in coupled use, because the tubes never leave their initial
-      slope.
+      matter here: no tube element comes near collapse.
 \item The residual disagreement lives in $EI_0$. A single pressure-independent
       factor $\lambda \approx 0.36$, identified on the two gravity cases,
       improves eight of the ten and beats \texttt{kite\_fem} overall
       (8.0\% against 12.4\%). It is reported as an identification, not
-      adopted: two specific mismatches in how the Breukels fit is being
-      re-used --- its torque-spring discretisation and its effective
-      pressure --- should be checked against the source first.
+      adopted. The membrane tube puts a factor of 0.72--0.84 of it in the fit
+      itself, at the test conditions; the effective pressure and wrinkling
+      cannot by themselves explain it; the rest lies outside the single tube
+      and is not yet identified.
 \end{itemize}
 
 
@@ -1975,11 +2178,38 @@ experiment.
 
 \item[Tube stiffness is unresolved at roughly a factor of three.] The same
 section identifies $\lambda \approx 0.36$ on the moment--curvature curve, which
-reproduces the measured three-dimensional shape but is \emph{not} adopted: the
-likelier cause is a mismatch in how the Breukels fit is re-used rather than a
-wrong fit. Until that is settled, absolute deflections from any Billow model
-using \code{InflatableTubeLaw} --- including coupled aero-structural runs, whose
+reproduces the measured three-dimensional shape but is \emph{not} adopted. The
+membrane tube finds the fit 19--40\% stiffer than the fabric on Breukels' own
+tubes, a factor of 0.72--0.84 at the test conditions; wrinkling and the
+effective pressure cannot by themselves explain the rest. The remaining factor
+of about two is in linear stiffness and lies outside the single tube ---
+junctions, laminate, or the test model.
+Until that is settled, absolute deflections from any Billow model using
+\code{InflatableTubeLaw} --- including coupled aero-structural runs, whose
 tubes sit on the same initial slope --- carry that uncertainty.
+
+\item[The fitted tube law at low pressure.] Breukels tested 8, 13 and 18\,cm
+beams ``at different internal pressures''; the thesis plots 13 and 18\,cm at
+0.2--0.5\,bar and does not list the rest. The fit's pressure dependence is not
+physical at the low end: for an 8\,cm tube its $EI_0$ falls to 0.09--0.35 of
+the fabric value at 0.15--0.25\,bar, and its $M_\text{max}$ keeps a
+pressure-independent term, so it stays large as $p \to 0$ where a fabric tube's
+collapse moment $p\pi r^3$ vanishes. Converting the cantilever fit to a
+sectional law with $\kappa = 3v/L$ is exact only on the initial slope and
+stiff in the knee, where curvature concentrates at the root; and a Timoshenko
+element given the fabric's shear stiffness counts again the shear deflection
+the measurement already contains.
+
+\item[Membrane tubes: collapse is mesh-sensitive.] Below wrinkling the membrane
+tube converges to about 1.8\% softer than Le van and Wielgosz, from either
+triangulation; alternating diagonals are within about 0.5\% of that limit
+by 24 elements around. Past wrinkling the
+deflection moves by up to 2.4\% between 24, 32 and 48 around. The collapse load
+itself and the post-collapse crease, a few element rows wide, are not
+converged: they need local refinement at the root or adaptive mesh
+refinement, which Billow does not have. The model overpredicts Breukels'
+collapse loads by up to 14--30\%. The fabric is isotropic and linear,
+so the pressure-dependent stiffness of a woven laminate is not represented.
 
 \item[Applied moments.] Need load stepping, and are exact only about a fixed
 axis; a dead three-dimensional moment is non-conservative and has no potential.
@@ -2035,7 +2265,10 @@ Full-kite table & \code{python scripts/structural/run\_full\_kite\_cost.py}\\
 Hanging-kite results, Tables & \code{python scripts/structural/run\_hanging\_validation.py}\\
 Stiffness scan & \code{python scripts/structural/run\_hanging\_stiffness\_scan.py}\\
 3D shape comparison & \code{python validation/run\_hanging\_shape\_comparison.py}\\
-Figs.~\ref{fig:pressure_balloon}--\ref{fig:pressure_cylinder}
+Figs.~\ref{fig:breukels}--\ref{fig:breukels_collapse}, Table~\ref{tab:breukels}
+ & \code{python validation/run\_breukels\_tube\_bending.py}\\
+Hanging-kite tube moments & \code{python validation/run\_hanging\_tube\_moments.py}\\
+Figs.~\ref{fig:pressure_balloon}--\ref{fig:pressure_tube}
  & \code{python validation/run\_pressure\_benchmarks.py}\\
 Fig.~\ref{fig:ramair} & \code{python examples/run\_ramair\_demo.py}\\
 Hanging figures & \code{python scripts/structural/plot\_hanging\_validation.py}\\

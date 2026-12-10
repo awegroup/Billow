@@ -8,6 +8,7 @@ physical measurement. None is a stored regression of Billow's own output.
 python validation/run_validation_benchmarks.py            # all beam cases
 python validation/run_validation_benchmarks.py --case rollup --show
 python validation/run_pressure_benchmarks.py              # inflated membranes
+python validation/run_breukels_tube_bending.py           # membrane tubes vs Breukels' cantilevers
 python validation/run_hanging_validation.py               # the measured kite
 python validation/run_hanging_shape_comparison.py         # its 3D shape vs the markers
 python validation/plot_hanging_validation.py              # the hanging-kite figures
@@ -41,14 +42,110 @@ and a boundary-value solution:
 | Hencky clamped disk, $pa/Eh = 10^{-4}$ | Föppl–von Kármán membrane BVP (`solve_bvp`, $\nu = 0.3$): $w_0/a = 0.65344\,(pa/Eh)^{1/3}$ | 2.8e-3 / 9.2e-4 / 5.4e-4 relative at 8 / 16 / 24 rings, from above |
 | Hencky radial stress resultant | BVP: $N_r = 0.4311$ at the centre, $0.3330$ at the rim, $\times Eh\,(pa/Eh)^{2/3}$ | 0.4312 at the centre from the membrane's own Green strains, 24 rings |
 | Cylinder between rigid rings, $L/R = 4$ and 8 | plane-strain hoop stretch $\lambda_\theta^2 - 1 = 2pR(1-\nu^2)/Et$ away from the ends | 1.7e-5 relative at mid-length; a boundary layer of about $0.26\,R$ at each ring (a figure, not an assertion) |
+| Clamped inflated tube, tip load at 0.2 of the wrinkling load | Le van & Wielgosz inflated beam, $\delta = FL^3/3(EI + pI/S) + FL/(P + kGS)$, $P = p\pi R^2$, $k = 1/2$, on the inflated $R$ and $L$ | +2.91% / +2.32% / +1.95% / +1.75% / +1.79% at 16 / 24 / 32 / 48 / 64 elements around, settling about 1.8% soft (table below) |
 
 The textbook Hencky constant 0.662 is the uncorrected series value; the BVP is
 the reference here. The disk converges from above, and the Hencky coefficient
 drifts upward with $pa/Eh$ beyond about $10^{-3}$, where finite strain leaves
 the small-strain FvK theory rather than the discretisation.
 
+The inflated tube is the bending case the kite's tubes need.
+$R = 0.1$ m, $L = 1$ m, $p = 0.3$ bar, $Et = 150$ kN/m, $\nu = 0.3$, root ring
+pinned, the end closed by a rigid cap, the load on the end ring;
+tip-deflection error against Le van & Wielgosz, read at the end ring
+(positive: the membrane tube is softer than the beam theory):
+
+| elements around | 8 | 12 | 16 | 24 | 32 | 48 | 64 |
+|---|---|---|---|---|---|---|---|
+| quads split along **alternating** diagonals (used) | +3.85% | +3.15% | +2.91% | +2.32% | +1.95% | +1.75% | +1.79% |
+| every quad split along the **same** diagonal | −4.36% | −2.25% | −1.25% | −0.20% | +0.34% | +0.96% | +1.31% |
+
+Both triangulations converge to the same limit: the membrane tube settles
+**about 1.8% softer** than the beam theory, which is itself approximate (and
+the clamp holds the root ring at its built radius). Alternating diagonals get
+there faster and from one side; one diagonal direction approaches from the
+stiff side and is still 0.5% short at 64 around.
+
+The cap matters for the reading. A plain fabric fan inflates into a cone
+several centimetres deep, and taking the length or the deflection at its apex
+instead of at the end ring biases the comparison by several percent in
+opposite directions. An earlier version of this table did that and reported a
+spurious 1% agreement. `tests/test_inflated_tube.py` pins 2–4% at 16 around,
+1.5–3% at 24, and that the error falls between them. Carried past
+$p\pi R^3/2L$, the same tube leaves the linear theory where it starts to
+wrinkle:
+
+![Membrane tube against Le van & Wielgosz](img/pressure_tube.png)
+
 A balloon's pressure sweep runs on **one solver build**: `pressure` is a
 parameter column, changed through `with_param_column`.
+
+## Membrane tubes against Breukels' cantilever tests
+
+`InflatableTubeLaw` is a fit to Breukels' (2011) bending tests: Dacron/TPU
+tubes of 13 and 18 cm, 1.2 m long, clamped, loaded by a weight hung at 1.0 m.
+His Fig. 4.9 measurements are vendored (digitised from the figure's vector
+paths) under `validation/data/breukels_tube_bending/`. Here the same tubes are
+modelled with **no bending law at all**: a wrinkling CST membrane closed by a
+rigid cap (a closed bipyramid: a plain fabric fan inflates into a cone) and
+loaded by the pressure potential $-pV$, 32 elements around,
+alternating diagonals, root ring pinned at the built radius, load spread over
+the 1.0 m ring. Bending stiffness, wrinkling and collapse come out of the
+membrane.
+
+The thesis gives no $Et$ for the laminate, so one value is identified by least
+squares on the measured points **below the wrinkling load** $p\pi R_0^3/2L$
+only, shared by all four tubes. Everything past wrinkling is a prediction.
+
+| | identified $Et$ |
+|---|---|
+| all four tubes, deflection read at the load point (as the fit does) | **155 kN/m** |
+| same, if the laser read the tube end, 0.2 m further out | 202 kN/m |
+| each tube alone: d13/0.3, d13/0.5, d18/0.2, d18/0.4 bar | 153, 190, 108, 147 kN/m |
+| leave one out (from the other three) | 156, 138, 166, 158 kN/m |
+
+RMS deflection error as a fraction of each tube's measured deflection range,
+before (fitted) and after (predicted) the wrinkling load:
+
+| tube | membrane, pre | membrane, post | beam (`InflatableTubeLaw`), pre / post | Breukels' fit (calibrated on these data) | last measured load / $p\pi R_0^3/L$ |
+|---|---|---|---|---|---|
+| d 13 cm, 0.3 bar | 0.005 | 0.074 | 0.036 / 0.105 | 0.033 | 0.88 |
+| d 13 cm, 0.5 bar | 0.074 | 0.129 | 0.030 / 0.090 | 0.021 | 0.77 |
+| d 18 cm, 0.2 bar | 0.101 | 2.33 | 0.072 / 0.177 | 0.044 | 1.03 |
+| d 18 cm, 0.4 bar | 0.023 | 0.121 | 0.059 / 0.158 | 0.044 | 0.82 |
+
+![Breukels' four tubes: measured, membrane, beam and fit](img/breukels_tube_bending.png)
+
+What it shows:
+
+- **One physical number reproduces the linear range**, to 0.5–10% of the
+  range. On the same tubes the fit's $EI_0$, inverted through
+  $EI = Et\,\pi r^3$, corresponds to 186, 227, 151 and 204 kN/m: 19–40% above
+  the membrane's per-tube values, and the beam route, which shares that slope,
+  lies above the measured points below wrinkling, off by 3–7% of the range. Fit and fabric differ on
+  Breukels' own tubes by tens of percent, not by a factor of three.
+- **The softening past wrinkling is predicted**, within 7–13% of the range on
+  three tubes, with nothing fitted there.
+- **Collapse is an outcome, and it comes too late.** Driven on, the membrane
+  tube plateaus at about $p\pi R_0^3/L$ and then kinks at the root (below).
+  The last load each test tube carried before collapsing was 0.88, 0.77, 1.03
+  and 0.82 of that, so on three tubes the model overpredicts the collapse
+  load, by up to 14–30%. On d18/0.2 bar the model jumps to a collapsed shape
+  before the last measured load (1.03), so the post-wrinkling error there
+  (2.33) is the jump, not a slope. The kink is a crease a few element rows
+  wide, so its shape, and the collapse load itself, are not mesh-converged.
+- **One $Et$ does not fit all four.** Per tube it runs from 108 to 190 kN/m,
+  rising with pressure: consistent with a woven fabric that stiffens under
+  pretension, which an isotropic linear membrane cannot represent.
+
+![The membrane tube driven through collapse](img/breukels_tube_collapse.png)
+
+Checks: at 24 / 48 elements around the deflection of d13/0.3 bar moves by
++0.9% / −0.8% at half the wrinkling load and +2.4% / −1.4% at 0.9 of the
+collapse load, against 32; Poisson's ratio 0.1–0.45 moves it by at most 0.5%.
+The beam curve is a closed-form quadrature of `InflatableTubeLaw` on a 1 m
+cantilever, checked against a 20-element `InflatableBeamKernel` solve to
+0.2% / 0.6% / 3.1% at $F/D$ = 0.3 / 0.6 / 0.9.
 
 ## Comparison with an external code
 
@@ -92,6 +189,7 @@ Two things that comparison required, both worth knowing before running one:
 | `test_symmetry.py` | pairing and equalities; frames transported through junctions break mirror symmetry, `mirror_frames` restores it to roundoff |
 | `test_benchmarks.py` | roll-up vs the exact circle, Bathe & Bolourchi 45° bend |
 | `test_hanging_kite.py` | the measured-kite model builds, the length extractor reproduces the reference results exactly, and the shape fit recovers markers placed on the model's own surface |
+| `test_inflated_tube.py` | a pressurised membrane tube in bending onto Le van & Wielgosz's inflated beam below wrinkling, within 2–4% at 16 and 1.5–3% at 24 elements around, the error falling between them |
 | `test_pressure.py` | enclosed volume and the $-pV$ gradient against the lumped $pA\mathbf{n}/3$ force; zero resultant and moment on a closed surface; origin dependence confined to the rim of an open one; polyhedra inflate by the exact discrete stretch; icosphere onto the SVK sphere at O(h²); pinned disk onto the Hencky BVP; the lagged lumped load reaches the potential's fixed point; a pressure ramp on one build |
 
 Tests assert against closed-form solutions and convergence orders, never against

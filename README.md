@@ -106,6 +106,7 @@ solution, a boundary-value problem solved to at least 1e-8, or published values.
 ```sh
 python validation/run_validation_benchmarks.py      # elastica, roll-up, 45° bend, inflatable tube
 python validation/run_pressure_benchmarks.py        # inflated balloon, Hencky disk, pressurised cylinder
+python validation/run_breukels_tube_bending.py     # membrane tubes vs Breukels' cantilever tests
 python validation/run_hanging_validation.py         # the measured hanging V3 kite
 ```
 
@@ -117,6 +118,8 @@ python validation/run_hanging_validation.py         # the measured hanging V3 ki
 | Inflatable tube, pure end moment | the fitted moment–curvature law | 0.06% in bending, 1.5% in torsion |
 | SVK balloon under uniform pressure | closed form `λ² − aλ − 1 = 0` | 1.27e-3 → 2.05e-5 at icosphere levels 1 → 4 — **O(h²)**; vertex-transitive polyhedra exact |
 | Hencky clamped disk | FvK membrane BVP, `w₀/a = 0.65344 (pa/Eh)^(1/3)` | 2.8e-3 → 5.4e-4 relative at 8 → 24 rings, `pa/Eh = 1e-4` |
+| Clamped membrane tube, internal pressure, tip load | Le van & Wielgosz inflated beam | +2.9% / +2.3% / +1.9% / +1.8% at 16 / 24 / 32 / 48 elements around, settling about 1.8% softer than the beam theory |
+| Breukels' four cantilever tubes, membrane with no bending law | measured load–deflection (Breukels 2011, Fig. 4.9) | one `E t` = 155 kN/m from the pre-wrinkling points: 0.5–10% RMS of the range there; 7–13% past wrinkling on three tubes, predicted; collapse emerges at about `p π R³`, up to 14–30% above the measured collapse loads |
 | Hanging V3 kite | stereoscopic marker measurement | see [`validation/data/hanging_validation/README.md`](validation/data/hanging_validation/README.md) |
 
 Installing the optional comparison code adds a `kite_fem` column to the beam
